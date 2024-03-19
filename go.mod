@@ -1,4 +1,4 @@
-module gitlab.com/tathkarah/currency
+module gitlab.com/tathkarah/tk-console-currencymaster
 
 go 1.22.0
 
