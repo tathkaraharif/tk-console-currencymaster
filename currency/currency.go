@@ -47,15 +47,35 @@ func (cu *currencyHandler) Create(c *fiber.Ctx) error {
 		return errors.New("error in getting name from details")
 	}
 
+	roles, ok := r["roles"].([]interface{})
+	if !ok {
+		return errors.New("error in getting roles from details")
+	}
+
 	var details models.Currency
 
 	c.BodyParser(&details)
 
+	gen, err := core.Store.GetID(c.Context(), "Currencies")
+	if err != nil {
+		return c.Status(500).SendString(err.Error())
+	}
+
+	id := strconv.Itoa(gen)
+	if id == "" {
+		return c.Status(500).SendString("error in generation of documentId")
+	}
+	details.DocumentInfo.Type = "DocumentInfo"
+	details.DocumentInfo.DocumentType = "PUBLISHABLE"
 	details.DocumentInfo.Is_active = true
 	details.DocumentInfo.Created_by = username
 	details.DocumentInfo.Created_at = time.Now()
 	details.DocumentInfo.Modified_by = details.DocumentInfo.Created_by
 	details.DocumentInfo.Modified_at = details.DocumentInfo.Created_at
+	details.DocumentInfo.DocumentID = id
+	if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
+		fmt.Println("error is:", err.Error())
+	}
 
 	err = config.Validate.Struct(details)
 	if err != nil {
@@ -67,8 +87,7 @@ func (cu *currencyHandler) Create(c *fiber.Ctx) error {
 	}
 
 	if err := core.Store.Write(c.Context(), record, store.WriteTo("", "Currencies")); err != nil {
-		c.Status(500).SendString(err.Error())
-		return err
+		return c.Status(500).SendString(err.Error())
 	}
 
 	return c.Status(201).SendString("created currency")
@@ -104,6 +123,11 @@ func (cu *currencyHandler) Update(c *fiber.Ctx) error {
 		return errors.New("error in getting name from details")
 	}
 
+	roles, ok := r["roles"].([]interface{})
+	if !ok {
+		return errors.New("error in getting roles from details")
+	}
+
 	key := c.Query("id")
 
 	dataType := c.Query("type", "currency")
@@ -112,8 +136,13 @@ func (cu *currencyHandler) Update(c *fiber.Ctx) error {
 
 		var details models.CurrencyConversion
 		c.BodyParser(&details)
+		details.DocumentInfo.Type = "DocumentInfo"
+		details.DocumentInfo.DocumentType = "PUBLISHABLE"
 		details.DocumentInfo.Modified_by = username
 		details.DocumentInfo.Modified_at = time.Now()
+		if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
+			fmt.Println("error is:", err.Error())
+		}
 
 		record := &store.Record{
 			Key:   key,
@@ -164,6 +193,11 @@ func (cu *currencyHandler) Delete(c *fiber.Ctx) error {
 		return errors.New("error in getting name from details")
 	}
 
+	roles, ok := r["roles"].([]interface{})
+	if !ok {
+		return errors.New("error in getting roles from details")
+	}
+
 	key := c.Query("id")
 
 	dataType := c.Query("type", "currency")
@@ -172,9 +206,14 @@ func (cu *currencyHandler) Delete(c *fiber.Ctx) error {
 
 		var details models.CurrencyConversion
 		c.BodyParser(&details)
+		details.DocumentInfo.Type = "DocumentInfo"
+		details.DocumentInfo.DocumentType = "PUBLISHABLE"
 		details.DocumentInfo.Is_active = false
 		details.DocumentInfo.Modified_by = username
 		details.DocumentInfo.Modified_at = time.Now()
+		if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
+			fmt.Println("error is:", err.Error())
+		}
 
 		record := &store.Record{
 			Key:   key,
