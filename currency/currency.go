@@ -317,6 +317,8 @@ func (cu *currencyHandler) List(c *fiber.Ctx) error {
 		modifiedBy
 		modifiedAt
 		isActive
+		documentStatus
+		documentType
 	  }
 	}
   }`, qrys)
