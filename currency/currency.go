@@ -75,6 +75,7 @@ func (cu *currencyHandler) Create(c *fiber.Ctx) error {
 	details.DocumentInfo.DocumentID = id
 	if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
 		fmt.Println("error is:", err.Error())
+		return c.Status(500).SendString(err.Error())
 	}
 
 	err = config.Validate.Struct(details)
@@ -142,6 +143,7 @@ func (cu *currencyHandler) Update(c *fiber.Ctx) error {
 		details.DocumentInfo.Modified_at = time.Now()
 		if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
 			fmt.Println("error is:", err.Error())
+			return c.Status(500).SendString(err.Error())
 		}
 
 		record := &store.Record{
@@ -213,6 +215,7 @@ func (cu *currencyHandler) Delete(c *fiber.Ctx) error {
 		details.DocumentInfo.Modified_at = time.Now()
 		if err := details.DocumentInfo.ExecuteWorkflow("create", roles); err != nil {
 			fmt.Println("error is:", err.Error())
+			return c.Status(500).SendString(err.Error())
 		}
 
 		record := &store.Record{
