@@ -1,4 +1,4 @@
-package currencyconversion
+package conversion
 
 import (
 	"strconv"
@@ -14,7 +14,7 @@ import (
 	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/hook"
 )
 
-const CurrencyConversionIdentifier string = "currencyconversion"
+const CurrencyConversionIdentifier string = "currency-conversion"
 
 type CurrencyConversionModel struct {
 	ID             int       `json:"id,omitempty"`

@@ -1,4 +1,4 @@
-package currencyconversion
+package conversion
 
 import (
 	"strconv"
