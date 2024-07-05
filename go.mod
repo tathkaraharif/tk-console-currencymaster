@@ -2,12 +2,11 @@ module gitlab.com/tathkarah/tk-console-currencymaster
 
 go 1.22.0
 
-//replace gitlab.com/tathkarah/tk-backend-sdk => /home/ubuntu/Desktop/tk-backend-sdk
-
 require (
 	entgo.io/ent v0.13.2-0.20240519112659-61751fc92c7b
 	github.com/gofiber/fiber/v2 v2.52.4
-	gitlab.com/tathkarah/tk-backend-sdk v0.0.0-00010101000000-000000000000
+	gitlab.com/tathkarah/tk-backend-sdk v0.0.0-20240704081426-2f7a3668547b
+
 )
 
 require (

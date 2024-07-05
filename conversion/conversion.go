@@ -9,9 +9,10 @@ import (
 	common "gitlab.com/tathkarah/tk-backend-sdk/common"
 	commonhelpers "gitlab.com/tathkarah/tk-backend-sdk/common/helpers"
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
+	"gitlab.com/tathkarah/tk-backend-sdk/notify"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
-	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/hook"
+	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
 )
 
 const CurrencyConversionIdentifier string = "currency-conversion"
@@ -25,6 +26,8 @@ type CurrencyConversionModel struct {
 	ValidTo        time.Time `json:"validTo,omitempty"`
 	ToCurrencyID   int       `json:"toCurrencyId,omitempty"`
 	FromCurrencyID int       `json:"fromCurrencyId,omitempty"`
+	Docstatus      string    `json:"docstatus,omitempty"`
+	DocType        string    `json:"doctype,omitempty"`
 }
 
 type currencyConversionHandler struct{}
@@ -41,7 +44,7 @@ func NewCurrencyConversionHandler() common.ModuleHandler {
 }
 
 func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
-
+	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -60,7 +63,23 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 	}
 
 	client := client.GetClient()
-
+	if details.DocType != "" && hash != "" {
+		tablename, err := notify.DecryptTableName(hash)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		status, err := global.GetStatus(tablename, details.DocType)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		details.Docstatus = status
+	}
 	if err := client.CurrencyConversion.Create().
 		SetMultiplyRate(details.MultiplyRate).
 		SetDivideRate(details.DivideRate).
@@ -69,6 +88,8 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 		SetNillableValidTo(&details.ValidTo).
 		SetToCurrencyID(int32(details.ToCurrencyID)).
 		SetFromCurrencyID(int32(details.FromCurrencyID)).
+		SetNillableDoctype(&details.DocType).
+		SetNillableDocstatus(&details.Docstatus).
 		Exec(ctx); err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -82,7 +103,7 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 }
 
 func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
-
+	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -109,7 +130,23 @@ func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
 	}
 
 	client := client.GetClient()
-
+	if details.DocType != "" && hash != "" {
+		tablename, err := notify.DecryptTableName(hash)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		status, err := global.GetStatus(tablename, details.DocType)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		details.Docstatus = status
+	}
 	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
 		SetMultiplyRate(details.MultiplyRate).
 		SetDivideRate(details.DivideRate).
@@ -118,6 +155,8 @@ func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
 		SetNillableValidTo(&details.ValidTo).
 		SetToCurrencyID(int32(details.ToCurrencyID)).
 		SetFromCurrencyID(int32(details.FromCurrencyID)).
+		SetNillableDoctype(&details.DocType).
+		SetNillableDocstatus(&details.Docstatus).
 		Exec(ctx); err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -159,11 +198,11 @@ func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
 		})
 	}
 
-	wf, err := global.WorkFlowMap(data.DoctypeID, "currency_conversion", data.Docstatus, data.Docref)
+	encryptedTableName, err := global.EncryptTableName("currency_conversion")
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
-			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
 		})
 	}
 	//find Auditlogs from db
@@ -178,10 +217,15 @@ func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
 	return c.Status(200).JSON(common.NewStandardResponse{
 		Success: true,
 		Results: common.ResultModel{
-			Data:     data,
-			Limit:    0,
-			Count:    100,
-			Workflow: wf,
+			Data: struct {
+				Data any    `json:"data"`
+				Hash string `json:"hash"`
+			}{
+				Data: data,
+				Hash: encryptedTableName,
+			},
+			Limit: 0,
+			Count: 100,
 			Audit: common.Audit{
 				Log:      auditlogs,
 				Comments: "include comment objects here",
