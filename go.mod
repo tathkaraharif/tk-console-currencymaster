@@ -5,7 +5,7 @@ go 1.22.0
 require (
 	entgo.io/ent v0.13.2-0.20240519112659-61751fc92c7b
 	github.com/gofiber/fiber/v2 v2.52.4
-	gitlab.com/tathkarah/tk-backend-sdk v0.0.0-20240704081426-2f7a3668547b
+//gitlab.com/tathkarah/tk-backend-sdk v0.0.0-20240704081426-2f7a3668547b
 
 )
 
@@ -18,6 +18,7 @@ require (
 	github.com/google/go-cmp v0.6.0 // indirect
 	github.com/google/uuid v1.5.0 // indirect
 	github.com/hashicorp/hcl/v2 v2.13.0 // indirect
+	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/klauspost/compress v1.17.0 // indirect
 	github.com/lib/pq v1.10.9 // indirect
 	github.com/mattn/go-colorable v0.1.13 // indirect
@@ -25,10 +26,12 @@ require (
 	github.com/mattn/go-runewidth v0.0.15 // indirect
 	github.com/mitchellh/go-wordwrap v0.0.0-20150314170334-ad45545899c7 // indirect
 	github.com/rivo/uniseg v0.2.0 // indirect
+	github.com/rs/xid v1.5.0 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.51.0 // indirect
 	github.com/valyala/tcplisten v1.0.0 // indirect
 	github.com/zclconf/go-cty v1.8.0 // indirect
+	gitlab.com/tathkarah/tk-backend-sdk v0.0.0-20240705132738-bb1169fae740 // indirect
 	golang.org/x/mod v0.15.0 // indirect
 	golang.org/x/sys v0.17.0 // indirect
 	golang.org/x/text v0.14.0 // indirect
