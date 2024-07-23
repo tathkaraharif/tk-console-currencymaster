@@ -1,0 +1,292 @@
+package conversion
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"gitlab.com/tathkarah/tk-backend-sdk/audit"
+	common "gitlab.com/tathkarah/tk-backend-sdk/common"
+	commonhelpers "gitlab.com/tathkarah/tk-backend-sdk/common/helpers"
+	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
+	validator "gitlab.com/tathkarah/tk-backend-sdk/common/validator"
+	"gitlab.com/tathkarah/tk-backend-sdk/notify"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
+	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
+)
+
+const CurrencyConversionIdentifier string = "currency-conversion"
+
+type CurrencyConversionModel struct {
+	MultiplyRate   float64   `json:"multiplyRate,omitempty" validate:"required"`
+	DivideRate     float64   `json:"divideRate,omitempty"`
+	BufferRate     float64   `json:"bufferRate,omitempty"`
+	ValidFrom      time.Time `json:"validFrom,omitempty" validate:"required"`
+	ValidTo        time.Time `json:"validTo,omitempty"`
+	ToCurrencyID   int       `json:"toCurrencyId,omitempty" validate:"required"`
+	FromCurrencyID int       `json:"fromCurrencyId,omitempty" validate:"required"`
+	Docstatus      string    `json:"docstatus,omitempty"`
+	DocType        string    `json:"doctype,omitempty"`
+}
+
+func init() {
+	common.CentralHandlerRegistry = append(common.CentralHandlerRegistry, NewCurrencyConversionHandler)
+}
+
+func NewCurrencyConversionHandler(addHandler func(string, string, fiber.Handler)) {
+	pathIdent := CurrencyConversionIdentifier
+	addHandler(http.MethodPost, fmt.Sprintf("%s/create", pathIdent), Create)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/read", pathIdent), Read)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/update", pathIdent), Update)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/delete", pathIdent), Delete)
+	addHandler(http.MethodGet, fmt.Sprintf("%s/list", pathIdent), List)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/list/:listID", pathIdent), List)
+}
+
+func Create(c *fiber.Ctx) error {
+	hash := c.Query("hash", "")
+	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	var details CurrencyConversionModel
+	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	client := client.GetClient()
+	if details.DocType != "" && hash != "" {
+		tablename, err := notify.DecryptTableName(hash)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		status, err := global.GetStatus(tablename, details.DocType)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		details.Docstatus = status
+	}
+	if err := client.CurrencyConversion.Create().
+		SetMultiplyRate(details.MultiplyRate).
+		SetNillableDivideRate(&details.DivideRate).
+		SetNillableBufferRate(&details.BufferRate).
+		SetValidFrom(details.ValidFrom).
+		SetNillableValidTo(&details.ValidTo).
+		SetToCurrencyID(int32(details.ToCurrencyID)).
+		SetFromCurrencyID(int32(details.FromCurrencyID)).
+		SetNillableDoctype(&details.DocType).
+		SetNillableDocstatus(&details.Docstatus).
+		Exec(ctx); err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+		})
+	}
+
+	return c.Status(200).JSON(common.NewStandardResponse{
+		Success: true,
+	})
+}
+
+func Update(c *fiber.Ctx) error {
+	hash := c.Query("hash", "")
+	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	id, err := strconv.Atoi(c.Query("id", ""))
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
+		})
+	}
+
+	var details CurrencyConversionModel
+	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	client := client.GetClient()
+	if details.DocType != "" && hash != "" {
+		tablename, err := notify.DecryptTableName(hash)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		status, err := global.GetStatus(tablename, details.DocType)
+		if err != nil {
+			return c.Status(200).JSON(common.NewStandardResponse{
+				Success: false,
+				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+			})
+		}
+		details.Docstatus = status
+	}
+	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
+		SetMultiplyRate(details.MultiplyRate).
+		SetNillableDivideRate(&details.DivideRate).
+		SetNillableBufferRate(&details.BufferRate).
+		SetValidFrom(details.ValidFrom).
+		SetNillableValidTo(&details.ValidTo).
+		SetToCurrencyID(int32(details.ToCurrencyID)).
+		SetFromCurrencyID(int32(details.FromCurrencyID)).
+		SetNillableDoctype(&details.DocType).
+		SetNillableDocstatus(&details.Docstatus).
+		Exec(ctx); err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+		})
+	}
+
+	return c.Status(200).JSON(common.NewStandardResponse{
+		Success: true,
+	})
+}
+func Read(c *fiber.Ctx) error {
+
+	identifier := CurrencyConversionIdentifier
+
+	id, err := strconv.Atoi(c.Query("id", ""))
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
+		})
+	}
+
+	client := client.GetClient()
+
+	data, err := client.CurrencyConversion.Query().
+		Where(currencyconversion.ID(int32(id)), currencyconversion.IsActive(true)).Only(c.Context())
+
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+		})
+	}
+
+	encryptedTableName, err := global.EncryptTableName("currency_conversion")
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+	//find Auditlogs from db
+	auditlogs, err := audit.GetLogs(identifier, int(data.ID))
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+		})
+	}
+
+	return c.Status(200).JSON(common.NewStandardResponse{
+		Success: true,
+		Hash:    encryptedTableName,
+		Results: common.ResultModel{
+			Data:  []any{data},
+			Limit: 0,
+			Count: 100,
+			Audit: common.Audit{
+				Log:      auditlogs,
+				Comments: "include comment objects here",
+			},
+		},
+	})
+}
+
+func List(c *fiber.Ctx) error {
+
+	switch c.Params("listID", "") {
+	case "":
+		return listAllData(c)
+	default:
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingIdentifier),
+		})
+	}
+}
+
+func Delete(c *fiber.Ctx) error {
+
+	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	id, err := strconv.Atoi(c.Query("id", ""))
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
+		})
+	}
+
+	client := client.GetClient()
+
+	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
+		SetIsActive(false).
+		Exec(ctx); err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
+		})
+	}
+
+	return c.Status(200).JSON(common.NewStandardResponse{
+		Success: true,
+	})
+}
