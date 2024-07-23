@@ -13,7 +13,7 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
 )
 
-func (h *currencyHandler) listAllData(c *fiber.Ctx) error {
+func listAllData(c *fiber.Ctx) error {
 	client := client.GetClient()
 
 	limit, err := strconv.Atoi(c.Query("limit", "30"))
@@ -46,7 +46,7 @@ func (h *currencyHandler) listAllData(c *fiber.Ctx) error {
 
 	count := v[0].Count
 
-	data, err := client.Currency.Query().Order(
+	data, err := client.Currency.Query().Where(currency.IsActive(true)).Order(
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
 		),

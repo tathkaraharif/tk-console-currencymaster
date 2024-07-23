@@ -1,6 +1,8 @@
 package currency
 
 import (
+	"fmt"
+	"net/http"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -8,6 +10,7 @@ import (
 	common "gitlab.com/tathkarah/tk-backend-sdk/common"
 	commonhelpers "gitlab.com/tathkarah/tk-backend-sdk/common/helpers"
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
+	"gitlab.com/tathkarah/tk-backend-sdk/common/validator"
 	"gitlab.com/tathkarah/tk-backend-sdk/notify"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
@@ -17,30 +20,31 @@ import (
 const CurrencyIdentifier string = "currency"
 
 type CurrencyModel struct {
-	ID        int    `json:"id,omitempty"`
-	Code      string `json:"code,omitempty"`
-	EnName    string `json:"enName,omitempty"`
-	ArName    string `json:"arName,omitempty"`
-	Symbol    string `json:"symbol,omitempty"`
-	Precision int    `json:"precision,omitempty"`
-	CountryID int    `json:"countryId,omitempty"`
-	Docstatus string `json:"docstatus,omitempty"`
-	DocType   string `json:"doctype,omitempty"`
+	Code      string `json:"code,omitempty" validate:"required"`      // Required field
+	EnName    string `json:"enName,omitempty" validate:"required"`    // Required field
+	ArName    string `json:"arName,omitempty"`                        // Optional field
+	Symbol    string `json:"symbol,omitempty"`                        // Optional field
+	Precision int    `json:"precision,omitempty"`                     // Optional field
+	CountryID int    `json:"countryId,omitempty" validate:"required"` // Required field
+	Docstatus string `json:"docstatus,omitempty"`                     // Optional field
+	DocType   string `json:"doctype,omitempty"`                       // Optional field
 }
-type currencyHandler struct{}
 
 func init() {
-	common.CentralHandlerRegistry[CurrencyIdentifier] = NewCurrencyHandler
+	common.CentralHandlerRegistry = append(common.CentralHandlerRegistry, NewCurrencyHandler)
 }
 
-func NewCurrencyHandler() common.ModuleHandler {
-
-	c := new(currencyHandler)
-
-	return c
+func NewCurrencyHandler(addHandler func(string, string, fiber.Handler)) {
+	pathIdent := CurrencyIdentifier
+	addHandler(http.MethodPost, fmt.Sprintf("%s/create", pathIdent), Create)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/read", pathIdent), Read)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/update", pathIdent), Update)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/delete", pathIdent), Delete)
+	addHandler(http.MethodGet, fmt.Sprintf("%s/list", pathIdent), List)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/list/:listID", pathIdent), List)
 }
 
-func (h *currencyHandler) Create(c *fiber.Ctx) error {
+func Create(c *fiber.Ctx) error {
 	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
@@ -52,6 +56,15 @@ func (h *currencyHandler) Create(c *fiber.Ctx) error {
 
 	var details CurrencyModel
 	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -98,7 +111,7 @@ func (h *currencyHandler) Create(c *fiber.Ctx) error {
 	})
 }
 
-func (h *currencyHandler) Update(c *fiber.Ctx) error {
+func Update(c *fiber.Ctx) error {
 	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
@@ -118,6 +131,15 @@ func (h *currencyHandler) Update(c *fiber.Ctx) error {
 
 	var details CurrencyModel
 	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -163,15 +185,9 @@ func (h *currencyHandler) Update(c *fiber.Ctx) error {
 		Success: true,
 	})
 }
-func (h *currencyHandler) Read(c *fiber.Ctx) error {
+func Read(c *fiber.Ctx) error {
 
-	identifier := c.Params("identifier", "")
-	if identifier == "" {
-		return c.Status(200).JSON(common.NewStandardResponse{
-			Success: false,
-			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingIdentifier),
-		})
-	}
+	identifier := CurrencyIdentifier
 
 	id, err := strconv.Atoi(c.Query("id", ""))
 	if err != nil {
@@ -184,7 +200,7 @@ func (h *currencyHandler) Read(c *fiber.Ctx) error {
 	client := client.GetClient()
 
 	data, err := client.Currency.Query().
-		Where(currency.ID(int32(id))).Only(c.Context())
+		Where(currency.ID(int32(id)), currency.IsActive(true)).Only(c.Context())
 
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -211,14 +227,9 @@ func (h *currencyHandler) Read(c *fiber.Ctx) error {
 
 	return c.Status(200).JSON(common.NewStandardResponse{
 		Success: true,
+		Hash:    encryptedTableName,
 		Results: common.ResultModel{
-			Data: struct {
-				Data any    `json:"data"`
-				Hash string `json:"hash"`
-			}{
-				Data: data,
-				Hash: encryptedTableName,
-			},
+			Data:  []any{data},
 			Limit: 0,
 			Count: 100,
 			Audit: common.Audit{
@@ -229,11 +240,11 @@ func (h *currencyHandler) Read(c *fiber.Ctx) error {
 	})
 }
 
-func (h *currencyHandler) List(c *fiber.Ctx) error {
+func List(c *fiber.Ctx) error {
 
 	switch c.Params("listID", "") {
 	case "":
-		return h.listAllData(c)
+		return listAllData(c)
 	default:
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -242,7 +253,7 @@ func (h *currencyHandler) List(c *fiber.Ctx) error {
 	}
 }
 
-func (h *currencyHandler) Delete(c *fiber.Ctx) error {
+func Delete(c *fiber.Ctx) error {
 
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {

@@ -1,6 +1,8 @@
 package conversion
 
 import (
+	"fmt"
+	"net/http"
 	"strconv"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	common "gitlab.com/tathkarah/tk-backend-sdk/common"
 	commonhelpers "gitlab.com/tathkarah/tk-backend-sdk/common/helpers"
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
+	validator "gitlab.com/tathkarah/tk-backend-sdk/common/validator"
 	"gitlab.com/tathkarah/tk-backend-sdk/notify"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
@@ -18,32 +21,32 @@ import (
 const CurrencyConversionIdentifier string = "currency-conversion"
 
 type CurrencyConversionModel struct {
-	ID             int       `json:"id,omitempty"`
-	MultiplyRate   float64   `json:"multiplyRate,omitempty"`
+	MultiplyRate   float64   `json:"multiplyRate,omitempty" validate:"required"`
 	DivideRate     float64   `json:"divideRate,omitempty"`
 	BufferRate     float64   `json:"bufferRate,omitempty"`
-	ValidFrom      time.Time `json:"validFrom,omitempty"`
+	ValidFrom      time.Time `json:"validFrom,omitempty" validate:"required"`
 	ValidTo        time.Time `json:"validTo,omitempty"`
-	ToCurrencyID   int       `json:"toCurrencyId,omitempty"`
-	FromCurrencyID int       `json:"fromCurrencyId,omitempty"`
+	ToCurrencyID   int       `json:"toCurrencyId,omitempty" validate:"required"`
+	FromCurrencyID int       `json:"fromCurrencyId,omitempty" validate:"required"`
 	Docstatus      string    `json:"docstatus,omitempty"`
 	DocType        string    `json:"doctype,omitempty"`
 }
 
-type currencyConversionHandler struct{}
-
 func init() {
-	common.CentralHandlerRegistry[CurrencyConversionIdentifier] = NewCurrencyConversionHandler
+	common.CentralHandlerRegistry = append(common.CentralHandlerRegistry, NewCurrencyConversionHandler)
 }
 
-func NewCurrencyConversionHandler() common.ModuleHandler {
-
-	c := new(currencyConversionHandler)
-
-	return c
+func NewCurrencyConversionHandler(addHandler func(string, string, fiber.Handler)) {
+	pathIdent := CurrencyConversionIdentifier
+	addHandler(http.MethodPost, fmt.Sprintf("%s/create", pathIdent), Create)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/read", pathIdent), Read)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/update", pathIdent), Update)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/delete", pathIdent), Delete)
+	addHandler(http.MethodGet, fmt.Sprintf("%s/list", pathIdent), List)
+	addHandler(http.MethodPost, fmt.Sprintf("%s/list/:listID", pathIdent), List)
 }
 
-func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
+func Create(c *fiber.Ctx) error {
 	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
@@ -55,6 +58,15 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 
 	var details CurrencyConversionModel
 	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -82,7 +94,7 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 	}
 	if err := client.CurrencyConversion.Create().
 		SetMultiplyRate(details.MultiplyRate).
-		SetDivideRate(details.DivideRate).
+		SetNillableDivideRate(&details.DivideRate).
 		SetNillableBufferRate(&details.BufferRate).
 		SetValidFrom(details.ValidFrom).
 		SetNillableValidTo(&details.ValidTo).
@@ -102,7 +114,7 @@ func (h *currencyConversionHandler) Create(c *fiber.Ctx) error {
 	})
 }
 
-func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
+func Update(c *fiber.Ctx) error {
 	hash := c.Query("hash", "")
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
@@ -122,6 +134,15 @@ func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
 
 	var details CurrencyConversionModel
 	err = c.BodyParser(&details)
+	if err != nil {
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
+	val := validator.GetValidator()
+	err = val.Struct(&details)
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -149,7 +170,7 @@ func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
 	}
 	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
 		SetMultiplyRate(details.MultiplyRate).
-		SetDivideRate(details.DivideRate).
+		SetNillableDivideRate(&details.DivideRate).
 		SetNillableBufferRate(&details.BufferRate).
 		SetValidFrom(details.ValidFrom).
 		SetNillableValidTo(&details.ValidTo).
@@ -168,15 +189,9 @@ func (h *currencyConversionHandler) Update(c *fiber.Ctx) error {
 		Success: true,
 	})
 }
-func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
+func Read(c *fiber.Ctx) error {
 
-	identifier := c.Params("identifier", "")
-	if identifier == "" {
-		return c.Status(200).JSON(common.NewStandardResponse{
-			Success: false,
-			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingIdentifier),
-		})
-	}
+	identifier := CurrencyConversionIdentifier
 
 	id, err := strconv.Atoi(c.Query("id", ""))
 	if err != nil {
@@ -189,7 +204,7 @@ func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
 	client := client.GetClient()
 
 	data, err := client.CurrencyConversion.Query().
-		Where(currencyconversion.ID(int32(id))).Only(c.Context())
+		Where(currencyconversion.ID(int32(id)), currencyconversion.IsActive(true)).Only(c.Context())
 
 	if err != nil {
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -216,14 +231,9 @@ func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
 
 	return c.Status(200).JSON(common.NewStandardResponse{
 		Success: true,
+		Hash:    encryptedTableName,
 		Results: common.ResultModel{
-			Data: struct {
-				Data any    `json:"data"`
-				Hash string `json:"hash"`
-			}{
-				Data: data,
-				Hash: encryptedTableName,
-			},
+			Data:  []any{data},
 			Limit: 0,
 			Count: 100,
 			Audit: common.Audit{
@@ -234,11 +244,11 @@ func (h *currencyConversionHandler) Read(c *fiber.Ctx) error {
 	})
 }
 
-func (h *currencyConversionHandler) List(c *fiber.Ctx) error {
+func List(c *fiber.Ctx) error {
 
 	switch c.Params("listID", "") {
 	case "":
-		return h.listAllData(c)
+		return listAllData(c)
 	default:
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
@@ -247,7 +257,7 @@ func (h *currencyConversionHandler) List(c *fiber.Ctx) error {
 	}
 }
 
-func (h *currencyConversionHandler) Delete(c *fiber.Ctx) error {
+func Delete(c *fiber.Ctx) error {
 
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
