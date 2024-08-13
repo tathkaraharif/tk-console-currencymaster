@@ -9,23 +9,32 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/gofiber/fiber/v2"
+	zlog "github.com/rs/zerolog/log"
 	common "gitlab.com/tathkarah/tk-backend-sdk/common"
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
 )
 
 func listAllData(c *fiber.Ctx) error {
+	log := zlog.Logger.With().Logger()
+
 	client := client.GetClient()
 
-	limit, err := strconv.Atoi(c.Query("limit", "30"))
+	slimit := c.Query("limit", "30")
+	soffset := c.Query("offset", "0")
+	log.Debug().Str("limit", slimit).Str("offset", soffset).Msg("limit and offset provided")
+
+	limit, err := strconv.Atoi(slimit)
 	if err != nil {
+		log.Error().Err(err).Msg("error converting limit")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
 		})
 	}
 
-	offset, err := strconv.Atoi(c.Query("offset", "0"))
+	offset, err := strconv.Atoi(soffset)
 	if err != nil {
+		log.Error().Err(err).Msg("error converting offset")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
@@ -38,6 +47,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	err = client.CurrencyConversion.Query().Aggregate(sdk.Count()).Scan(c.Context(), &v)
 	if err != nil {
+		log.Error().Err(err).Msg("error while finding count")
 		return c.Status(500).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
@@ -52,6 +62,7 @@ func listAllData(c *fiber.Ctx) error {
 		),
 	).Limit(limit).Offset(offset).All(c.Context())
 	if err != nil {
+		log.Error().Err(err).Msg("error while fetching data")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),

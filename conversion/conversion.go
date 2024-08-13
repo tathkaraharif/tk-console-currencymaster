@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	zlog "github.com/rs/zerolog/log"
 	"gitlab.com/tathkarah/tk-backend-sdk/audit"
 	common "gitlab.com/tathkarah/tk-backend-sdk/common"
 	commonhelpers "gitlab.com/tathkarah/tk-backend-sdk/common/helpers"
@@ -47,9 +48,26 @@ func NewCurrencyConversionHandler(addHandler func(string, string, fiber.Handler)
 }
 
 func Create(c *fiber.Ctx) error {
+
+	log := zlog.Logger.With().Logger()
+
+	ud, err := commonhelpers.FindUserDetailsFromCtx(c)
+	if err != nil {
+		log.Error().Err(err).Msg("error while finding user details from ctx")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
+
 	hash := c.Query("hash", "")
+	log.Debug().Str("hash", hash).Msg("the hash obtained from request")
+
 	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
+		log.Error().Err(err).Msg("error while creating ctx with user details")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
@@ -59,6 +77,7 @@ func Create(c *fiber.Ctx) error {
 	var details CurrencyConversionModel
 	err = c.BodyParser(&details)
 	if err != nil {
+		log.Error().Err(err).Msg("error binding request body")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -68,6 +87,7 @@ func Create(c *fiber.Ctx) error {
 	val := validator.GetValidator()
 	err = val.Struct(&details)
 	if err != nil {
+		log.Error().Err(err).Msg("error while validating request model")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -76,8 +96,10 @@ func Create(c *fiber.Ctx) error {
 
 	client := client.GetClient()
 	if details.DocType != "" && hash != "" {
+		log.Debug().Msg("doctype and hash is not null")
 		tablename, err := notify.DecryptTableName(hash)
 		if err != nil {
+			log.Error().Err(err).Msg("error while decrypting table name")
 			return c.Status(200).JSON(common.NewStandardResponse{
 				Success: false,
 				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -85,6 +107,7 @@ func Create(c *fiber.Ctx) error {
 		}
 		status, err := global.GetStatus(tablename, details.DocType)
 		if err != nil {
+			log.Error().Err(err).Msg("error while finding intial status")
 			return c.Status(200).JSON(common.NewStandardResponse{
 				Success: false,
 				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -103,6 +126,7 @@ func Create(c *fiber.Ctx) error {
 		SetNillableDoctype(&details.DocType).
 		SetNillableDocstatus(&details.Docstatus).
 		Exec(ctx); err != nil {
+		log.Error().Err(err).Msg("error while inserting data to db")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
@@ -115,17 +139,37 @@ func Create(c *fiber.Ctx) error {
 }
 
 func Update(c *fiber.Ctx) error {
-	hash := c.Query("hash", "")
-	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
+	log := zlog.Logger.With().Logger()
+
+	ud, err := commonhelpers.FindUserDetailsFromCtx(c)
 	if err != nil {
+		log.Error().Err(err).Msg("error while finding user details from ctx")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
 		})
 	}
 
-	id, err := strconv.Atoi(c.Query("id", ""))
+	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
+
+	hash := c.Query("hash", "")
+	log.Debug().Str("hash", hash).Msg("the hash obtained from request")
+
+	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
+		log.Error().Err(err).Msg("error creating context with user details")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	sid := c.Query("id", "")
+	log.Debug().Str("id", sid).Msg("id provided in request")
+
+	id, err := strconv.Atoi(sid)
+	if err != nil {
+		log.Error().Err(err).Msg("error converting id")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
@@ -135,6 +179,7 @@ func Update(c *fiber.Ctx) error {
 	var details CurrencyConversionModel
 	err = c.BodyParser(&details)
 	if err != nil {
+		log.Error().Err(err).Msg("error binding request body")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -144,6 +189,7 @@ func Update(c *fiber.Ctx) error {
 	val := validator.GetValidator()
 	err = val.Struct(&details)
 	if err != nil {
+		log.Error().Err(err).Msg("error while validating request model")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -152,8 +198,10 @@ func Update(c *fiber.Ctx) error {
 
 	client := client.GetClient()
 	if details.DocType != "" && hash != "" {
+		log.Debug().Msg("doctype and hash is not null")
 		tablename, err := notify.DecryptTableName(hash)
 		if err != nil {
+			log.Error().Err(err).Msg("error while decrypting table name")
 			return c.Status(200).JSON(common.NewStandardResponse{
 				Success: false,
 				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -161,6 +209,7 @@ func Update(c *fiber.Ctx) error {
 		}
 		status, err := global.GetStatus(tablename, details.DocType)
 		if err != nil {
+			log.Error().Err(err).Msg("error while finding intial status")
 			return c.Status(200).JSON(common.NewStandardResponse{
 				Success: false,
 				Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -168,6 +217,7 @@ func Update(c *fiber.Ctx) error {
 		}
 		details.Docstatus = status
 	}
+
 	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
 		SetMultiplyRate(details.MultiplyRate).
 		SetNillableDivideRate(&details.DivideRate).
@@ -179,6 +229,7 @@ func Update(c *fiber.Ctx) error {
 		SetNillableDoctype(&details.DocType).
 		SetNillableDocstatus(&details.Docstatus).
 		Exec(ctx); err != nil {
+		log.Error().Err(err).Msg("error while updating data to db")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
@@ -191,10 +242,27 @@ func Update(c *fiber.Ctx) error {
 }
 func Read(c *fiber.Ctx) error {
 
+	log := zlog.Logger.With().Logger()
+
+	ud, err := commonhelpers.FindUserDetailsFromCtx(c)
+	if err != nil {
+		log.Error().Err(err).Msg("error while finding user details from ctx")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
+
 	identifier := CurrencyConversionIdentifier
 
-	id, err := strconv.Atoi(c.Query("id", ""))
+	sid := c.Query("id", "")
+	log.Debug().Str("id", sid).Msg("id provided in request")
+
+	id, err := strconv.Atoi(sid)
 	if err != nil {
+		log.Error().Err(err).Msg("error converting id")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
@@ -207,6 +275,7 @@ func Read(c *fiber.Ctx) error {
 		Where(currencyconversion.ID(int32(id)), currencyconversion.IsActive(true)).Only(c.Context())
 
 	if err != nil {
+		log.Error().Err(err).Msg("error while fetching data")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
@@ -215,6 +284,7 @@ func Read(c *fiber.Ctx) error {
 
 	encryptedTableName, err := global.EncryptTableName("currency_conversion")
 	if err != nil {
+		log.Error().Err(err).Msg("error encrypting table name")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
@@ -223,6 +293,7 @@ func Read(c *fiber.Ctx) error {
 	//find Auditlogs from db
 	auditlogs, err := audit.GetLogs(identifier, int(data.ID))
 	if err != nil {
+		log.Error().Err(err).Msg("error fetching audit logs")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
@@ -246,7 +317,24 @@ func Read(c *fiber.Ctx) error {
 
 func List(c *fiber.Ctx) error {
 
-	switch c.Params("listID", "") {
+	log := zlog.Logger.With().Logger()
+
+	ud, err := commonhelpers.FindUserDetailsFromCtx(c)
+	if err != nil {
+		log.Error().Err(err).Msg("error while finding user details from ctx")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
+
+	listID := c.Params("listID", "")
+
+	log.Debug().Str("listID", listID).Msg("listId as per request")
+
+	switch listID {
 	case "":
 		return listAllData(c)
 	default:
@@ -259,16 +347,34 @@ func List(c *fiber.Ctx) error {
 
 func Delete(c *fiber.Ctx) error {
 
-	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
+	log := zlog.Logger.With().Logger()
+
+	ud, err := commonhelpers.FindUserDetailsFromCtx(c)
 	if err != nil {
+		log.Error().Err(err).Msg("error while finding user details from ctx")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
 		})
 	}
 
-	id, err := strconv.Atoi(c.Query("id", ""))
+	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
+
+	ctx, err := commonhelpers.CreateContextWithUsersDetails(c)
 	if err != nil {
+		log.Error().Err(err).Msg("error while creating ctx with user details")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkForbiddenError(tkerrors.ErrorFindingUserDetailsFromCtx + err.Error()),
+		})
+	}
+
+	sid := c.Query("id", "")
+	log.Debug().Str("id", sid).Msg("id provided in request")
+
+	id, err := strconv.Atoi(sid)
+	if err != nil {
+		log.Error().Err(err).Msg("error converting id")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingID + err.Error()),
@@ -280,6 +386,7 @@ func Delete(c *fiber.Ctx) error {
 	if err := client.CurrencyConversion.UpdateOneID(int32(id)).
 		SetIsActive(false).
 		Exec(ctx); err != nil {
+		log.Error().Err(err).Msg("error while deleting data from db")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkInternalError(tkerrors.ErrorPerformingOperation + err.Error()),
