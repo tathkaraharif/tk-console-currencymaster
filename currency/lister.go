@@ -116,40 +116,24 @@ func listAllDataWithFilter(c *fiber.Ctx) error {
 		})
 	}
 
-	var details CurrencyFilterModel
-	err = c.BodyParser(&details)
-	if err != nil {
-		log.Error().Err(err).Msg("error binding request body")
-		return c.Status(200).JSON(common.NewStandardResponse{
-			Success: false,
-			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
-		})
+	var filters []*sql.Predicate
+	key := c.Query("key", "")
+	if key != "" {
+		log.Debug().Str("search-key", key).Msg("listing based on filter")
+		filters = append(filters, sql.ContainsFold(currency.FieldArName, key))
+		filters = append(filters, sql.ContainsFold(currency.FieldEnName, key))
+		filters = append(filters, sql.ContainsFold(currency.FieldCode, key))
+		filters = append(filters, sql.ContainsFold(currency.FieldSymbol, key))
+	} else {
+		log.Debug().Str("search-key", key).Msg("listing not based on filter")
 	}
 
 	var v []struct {
 		Count int
 	}
 
-	var filters []*sql.Predicate
-	if details.ArabicName != "" {
-		log.Debug().Str("arabic_name", details.ArabicName).Msg("data provided for filtering")
-		filters = append(filters, sql.ContainsFold(currency.FieldArName, details.ArabicName))
-	}
-	if details.EnglishName != "" {
-		log.Debug().Str("english_name", details.EnglishName).Msg("data provided for filtering")
-		filters = append(filters, sql.ContainsFold(currency.FieldEnName, details.EnglishName))
-	}
-	if details.Code != "" {
-		log.Debug().Str("code", details.Code).Msg("data provided for filtering")
-		filters = append(filters, sql.ContainsFold(currency.FieldCode, details.Code))
-	}
-	if details.Symbol != "" {
-		log.Debug().Str("symbol", details.Symbol).Msg("data provided for filtering")
-		filters = append(filters, sql.ContainsFold(currency.FieldSymbol, details.Symbol))
-	}
-
 	err = client.Currency.Query().Where(func(s *sql.Selector) {
-		s.Where(sql.And(filters...))
+		s.Where(sql.Or(filters...))
 	}).Aggregate(sdk.Count()).Scan(c.Context(), &v)
 	if err != nil {
 		log.Error().Err(err).Msg("error while finding count")
@@ -162,7 +146,7 @@ func listAllDataWithFilter(c *fiber.Ctx) error {
 	count := v[0].Count
 
 	data, err := client.Currency.Query().Where(func(s *sql.Selector) {
-		s.Where(sql.And(filters...))
+		s.Where(sql.Or(filters...))
 	}).Where(currency.IsActive(true)).Order(
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
