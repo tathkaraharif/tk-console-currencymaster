@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/country"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
 
 	"entgo.io/ent/dialect/sql"
@@ -166,7 +167,23 @@ func listAllDataWithFilter(c *fiber.Ctx) error {
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
 		),
-	).WithFromConversions().WithToConversions().Limit(limit).Offset(offset).All(c.Context())
+	).WithFromConversions(
+		func(ccq *sdk.CurrencyConversionQuery) {
+			ccq.WithFromCurrency(func(cq *sdk.CurrencyQuery) {
+				cq.Select(currency.FieldID, currency.FieldEnName)
+			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
+				cq.Select(currency.FieldID, currency.FieldEnName)
+			})
+		}).
+		WithToConversions(func(ccq *sdk.CurrencyConversionQuery) {
+			ccq.WithFromCurrency(func(cq *sdk.CurrencyQuery) {
+				cq.Select(currency.FieldID, currency.FieldEnName)
+			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
+				cq.Select(currency.FieldID, currency.FieldEnName)
+			})
+		}).
+		WithCountry(func(cq *sdk.CountryQuery) { cq.Select(country.FieldID, country.FieldEnName) }).
+		Limit(limit).Offset(offset).All(c.Context())
 	if err != nil {
 		log.Error().Err(err).Msg("error while fetching data")
 		return c.Status(200).JSON(common.NewStandardResponse{
