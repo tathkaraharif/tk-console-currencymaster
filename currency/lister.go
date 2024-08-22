@@ -118,15 +118,12 @@ func listAllDataWithFilter(c *fiber.Ctx) error {
 
 	var filters []*sql.Predicate
 	key := c.Query("key", "")
-	if key != "" {
-		log.Debug().Str("search-key", key).Msg("listing based on filter")
-		filters = append(filters, sql.ContainsFold(currency.FieldArName, key))
-		filters = append(filters, sql.ContainsFold(currency.FieldEnName, key))
-		filters = append(filters, sql.ContainsFold(currency.FieldCode, key))
-		filters = append(filters, sql.ContainsFold(currency.FieldSymbol, key))
-	} else {
-		log.Debug().Str("search-key", key).Msg("listing not based on filter")
-	}
+
+	log.Debug().Str("search-key", key).Msg("listing based on filter")
+	filters = append(filters, sql.ContainsFold(currency.FieldArName, key))
+	filters = append(filters, sql.ContainsFold(currency.FieldEnName, key))
+	filters = append(filters, sql.ContainsFold(currency.FieldCode, key))
+	filters = append(filters, sql.ContainsFold(currency.FieldSymbol, key))
 
 	var v []struct {
 		Count int
