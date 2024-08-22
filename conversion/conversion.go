@@ -338,6 +338,7 @@ func List(c *fiber.Ctx) error {
 	case "":
 		return listAllData(c)
 	default:
+		log.Error().Msg("invalid list id. list not implemented")
 		return c.Status(200).JSON(common.NewStandardResponse{
 			Success: false,
 			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorFindingIdentifier),
