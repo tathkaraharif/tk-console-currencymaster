@@ -333,8 +333,6 @@ func List(c *fiber.Ctx) error {
 	switch listID {
 	case "":
 		return listAllData(c)
-	case "55":
-		return listAllDataWithFilter(c)
 	default:
 		log.Error().Msg("invalid list id. list not implemented")
 		return c.Status(200).JSON(common.NewStandardResponse{
