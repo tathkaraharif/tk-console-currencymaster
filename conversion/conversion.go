@@ -27,6 +27,7 @@ type CurrencyConversionModel struct {
 	BufferRate     float64   `json:"bufferRate,omitempty"`
 	ValidFrom      time.Time `json:"validFrom,omitempty" validate:"required"`
 	ValidTo        time.Time `json:"validTo,omitempty"`
+	CompanyID      int32     `json:"companyID"`
 	ToCurrencyID   int       `json:"toCurrencyId,omitempty" validate:"required"`
 	FromCurrencyID int       `json:"fromCurrencyId,omitempty" validate:"required"`
 	Docstatus      string    `json:"docstatus,omitempty"`
@@ -122,6 +123,7 @@ func Create(c *fiber.Ctx) error {
 		SetValidFrom(details.ValidFrom).
 		SetNillableValidTo(&details.ValidTo).
 		SetToCurrencyID(int32(details.ToCurrencyID)).
+		SetNillableCompanyID(&details.CompanyID).
 		SetFromCurrencyID(int32(details.FromCurrencyID)).
 		SetNillableDoctype(&details.DocType).
 		SetNillableDocstatus(&details.Docstatus).
@@ -225,6 +227,7 @@ func Update(c *fiber.Ctx) error {
 		SetValidFrom(details.ValidFrom).
 		SetNillableValidTo(&details.ValidTo).
 		SetToCurrencyID(int32(details.ToCurrencyID)).
+		SetNillableCompanyID(&details.CompanyID).
 		SetFromCurrencyID(int32(details.FromCurrencyID)).
 		SetNillableDoctype(&details.DocType).
 		SetNillableDocstatus(&details.Docstatus).
