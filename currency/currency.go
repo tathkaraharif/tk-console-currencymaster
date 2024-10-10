@@ -29,6 +29,7 @@ type CurrencyModel struct {
 	CountryID int    `json:"countryId,omitempty" validate:"required"` // Required field
 	Docstatus string `json:"docstatus,omitempty"`                     // Optional field
 	DocType   string `json:"doctype,omitempty"`                       // Optional field
+	IsActive  bool   `json:"isActive"`
 }
 
 func init() {
@@ -224,6 +225,7 @@ func Update(c *fiber.Ctx) error {
 		SetCountryID(int32(details.CountryID)).
 		SetNillableDoctype(&details.DocType).
 		SetNillableDocstatus(&details.Docstatus).
+		SetIsActive(details.IsActive).
 		Exec(ctx); err != nil {
 		log.Error().Err(err).Msg("error while updating data to db")
 		return c.Status(200).JSON(common.NewStandardResponse{
