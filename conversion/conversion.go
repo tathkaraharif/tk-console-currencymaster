@@ -14,7 +14,9 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
 	validator "gitlab.com/tathkarah/tk-backend-sdk/common/validator"
 	"gitlab.com/tathkarah/tk-backend-sdk/notify"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
 	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
 )
@@ -276,7 +278,9 @@ func Read(c *fiber.Ctx) error {
 
 	client := client.GetClient()
 
-	data, err := client.CurrencyConversion.Query().
+	data, err := client.CurrencyConversion.Query().WithToCurrency(func(cq *sdk.CurrencyQuery) {
+		cq.Select(currency.FieldID, currency.FieldCode, currency.FieldEnName)
+	}).
 		Where(currencyconversion.ID(int32(id)), currencyconversion.IsActive(true)).Only(c.Context())
 
 	if err != nil {
