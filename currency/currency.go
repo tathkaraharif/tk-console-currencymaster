@@ -270,7 +270,7 @@ func Read(c *fiber.Ctx) error {
 	client := client.GetClient()
 
 	data, err := client.Currency.Query().
-		Where(currency.ID(int32(id)), currency.IsActive(true)).Only(c.Context())
+		Where(currency.ID(int32(id))).Only(c.Context())
 
 	if err != nil {
 		log.Error().Err(err).Msg("error while fetching data")

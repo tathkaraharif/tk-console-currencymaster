@@ -281,7 +281,7 @@ func Read(c *fiber.Ctx) error {
 	data, err := client.CurrencyConversion.Query().WithToCurrency(func(cq *sdk.CurrencyQuery) {
 		cq.Select(currency.FieldID, currency.FieldCode, currency.FieldEnName)
 	}).
-		Where(currencyconversion.ID(int32(id)), currencyconversion.IsActive(true)).Only(c.Context())
+		Where(currencyconversion.ID(int32(id))).Only(c.Context())
 
 	if err != nil {
 		log.Error().Err(err).Msg("error while fetching data")

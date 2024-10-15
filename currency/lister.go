@@ -7,6 +7,7 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/country"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/gofiber/fiber/v2"
@@ -65,7 +66,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	err = client.Currency.Query().Where(func(s *sql.Selector) {
 		s.Where(sql.Or(filters...))
-	}).Aggregate(sdk.Count()).Scan(c.Context(), &v)
+	}, currency.IsActive(true)).Aggregate(sdk.Count()).Scan(c.Context(), &v)
 	if err != nil {
 		log.Error().Err(err).Msg("error while finding count")
 		return c.Status(500).JSON(common.NewStandardResponse{
@@ -78,7 +79,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	data, err := client.Currency.Query().Where(func(s *sql.Selector) {
 		s.Where(sql.Or(filters...))
-	}).Where(currency.IsActive(true)).Order(
+	}, currency.IsActive(true)).Where(currency.IsActive(true)).Order(
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
 		),
@@ -88,14 +89,14 @@ func listAllData(c *fiber.Ctx) error {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			})
+			}).Where(currencyconversion.IsActive(true))
 		}).
 		WithToConversions(func(ccq *sdk.CurrencyConversionQuery) {
 			ccq.WithFromCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			})
+			}).Where(currencyconversion.IsActive(true))
 		}).
 		WithCountry(func(cq *sdk.CountryQuery) { cq.Select(country.FieldID, country.FieldEnName) }).
 		Limit(limit).Offset(offset).All(c.Context())
