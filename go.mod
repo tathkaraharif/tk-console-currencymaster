@@ -6,7 +6,7 @@ require (
 	entgo.io/ent v0.14.0
 	github.com/gofiber/fiber/v2 v2.52.4
 	github.com/rs/zerolog v1.33.0
-	gitlab.com/tathkarah/tk-backend-sdk v1.0.37
+	gitlab.com/tathkarah/tk-backend-sdk v1.0.38
 )
 
 require (
@@ -26,6 +26,7 @@ require (
 	github.com/hashicorp/hcl/v2 v2.13.0 // indirect
 	github.com/klauspost/compress v1.17.0 // indirect
 	github.com/knadh/koanf v1.5.0 // indirect
+	github.com/kr/pretty v0.3.1 // indirect
 	github.com/leodido/go-urn v1.4.0 // indirect
 	github.com/lib/pq v1.10.9 // indirect
 	github.com/mattn/go-colorable v0.1.13 // indirect
