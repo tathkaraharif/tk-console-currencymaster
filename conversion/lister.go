@@ -56,7 +56,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	count := v[0].Count
 
-	data, err := client.CurrencyConversion.Query().Where(currencyconversion.IsActive(true)).Order(
+	data, err := client.CurrencyConversion.Query().Order(
 		currencyconversion.ByModifiedAt(
 			sql.OrderDesc(),
 		),

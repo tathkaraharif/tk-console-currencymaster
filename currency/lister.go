@@ -66,7 +66,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	err = client.Currency.Query().Where(func(s *sql.Selector) {
 		s.Where(sql.Or(filters...))
-	}, currency.IsActive(true)).Aggregate(sdk.Count()).Scan(c.Context(), &v)
+	}).Aggregate(sdk.Count()).Scan(c.Context(), &v)
 	if err != nil {
 		log.Error().Err(err).Msg("error while finding count")
 		return c.Status(500).JSON(common.NewStandardResponse{
@@ -79,7 +79,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	data, err := client.Currency.Query().Where(func(s *sql.Selector) {
 		s.Where(sql.Or(filters...))
-	}, currency.IsActive(true)).Where(currency.IsActive(true)).Order(
+	}).Order(
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
 		),
