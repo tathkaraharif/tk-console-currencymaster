@@ -7,7 +7,6 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/country"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
-	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/gofiber/fiber/v2"
@@ -89,14 +88,14 @@ func listAllData(c *fiber.Ctx) error {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			}).Where(currencyconversion.IsActive(true))
+			})
 		}).
 		WithToConversions(func(ccq *sdk.CurrencyConversionQuery) {
 			ccq.WithFromCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			}).Where(currencyconversion.IsActive(true))
+			})
 		}).
 		WithCountry(func(cq *sdk.CountryQuery) { cq.Select(country.FieldID, country.FieldEnName) }).
 		Limit(limit).Offset(offset).All(c.Context())
