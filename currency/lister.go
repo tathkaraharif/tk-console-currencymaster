@@ -69,7 +69,7 @@ func listAllData(c *fiber.Ctx) error {
 	})
 
 	active, err := strconv.ParseBool(c.Query("active", "#"))
-	if err != nil {
+	if err == nil {
 		ctq.Where(currency.IsActive(active))
 	}
 
