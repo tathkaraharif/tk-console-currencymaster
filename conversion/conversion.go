@@ -232,8 +232,6 @@ func Update(c *fiber.Ctx) error {
 		SetToCurrencyID(int32(details.ToCurrencyID)).
 		SetNillableCompanyID(&details.CompanyID).
 		SetFromCurrencyID(int32(details.FromCurrencyID)).
-		SetNillableDoctype(&details.DocType).
-		SetNillableDocstatus(&details.Docstatus).
 		SetIsActive(details.IsActive).
 		Exec(ctx); err != nil {
 		log.Error().Err(err).Msg("error while updating data to db")

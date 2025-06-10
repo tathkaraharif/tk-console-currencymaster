@@ -225,8 +225,6 @@ func Update(c *fiber.Ctx) error {
 		SetNillableSymbol(&details.Symbol).
 		SetNillablePrecision(&details.Precision).
 		SetCountryID(int32(details.CountryID)).
-		SetNillableDoctype(&details.DocType).
-		SetNillableDocstatus(&details.Docstatus).
 		SetIsActive(details.IsActive).
 		Exec(ctx); err != nil {
 		log.Error().Err(err).Msg("error while updating data to db")
