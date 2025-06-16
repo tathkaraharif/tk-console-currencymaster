@@ -22,6 +22,7 @@ import (
 )
 
 const CurrencyConversionIdentifier string = "currency-conversion"
+const TableName string = "currency_conversion"
 
 type CurrencyConversionModel struct {
 	MultiplyRate   float64   `json:"multiplyRate,omitempty" validate:"required"`
@@ -260,8 +261,6 @@ func Read(c *fiber.Ctx) error {
 
 	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
 
-	identifier := CurrencyConversionIdentifier
-
 	sid := c.Query("id", "")
 	log.Debug().Str("id", sid).Msg("id provided in request")
 
@@ -289,7 +288,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 
-	encryptedTableName, err := global.EncryptTableName("currency_conversion")
+	encryptedTableName, err := global.EncryptTableName(TableName)
 	if err != nil {
 		log.Error().Err(err).Msg("error encrypting table name")
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -298,7 +297,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 	//find Auditlogs from db
-	auditlogs, err := audit.GetLogs(identifier, int(data.ID))
+	auditlogs, err := audit.GetLogs(TableName, int(data.ID))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching audit logs")
 		return c.Status(200).JSON(common.NewStandardResponse{

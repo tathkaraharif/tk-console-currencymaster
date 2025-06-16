@@ -21,6 +21,7 @@ import (
 )
 
 const CurrencyIdentifier string = "currency"
+const TableName string = "currency"
 
 type CurrencyModel struct {
 	Code      string `json:"code,omitempty" validate:"required"`      // Required field
@@ -253,8 +254,6 @@ func Read(c *fiber.Ctx) error {
 
 	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
 
-	identifier := CurrencyIdentifier
-
 	sid := c.Query("id", "")
 	log.Debug().Str("id", sid).Msg("id provided in request")
 
@@ -282,7 +281,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 
-	encryptedTableName, err := global.EncryptTableName("currency")
+	encryptedTableName, err := global.EncryptTableName(TableName)
 	if err != nil {
 		log.Error().Err(err).Msg("error encrypting table name")
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -291,7 +290,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 	//find Auditlogs from db
-	auditlogs, err := audit.GetLogs(identifier, int(data.ID))
+	auditlogs, err := audit.GetLogs(TableName, int(data.ID))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching audit logs")
 		return c.Status(200).JSON(common.NewStandardResponse{
