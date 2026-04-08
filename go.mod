@@ -1,4 +1,4 @@
-module github.com/tathkaraharif/tk-console-currencymaster/
+module github.com/tathkaraharif/tk-console-currencymaster
 
 go 1.22
 
