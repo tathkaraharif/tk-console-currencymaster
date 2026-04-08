@@ -6,6 +6,7 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
+	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/gofiber/fiber/v2"
@@ -56,7 +57,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	count := v[0].Count
 
-	data, err := client.CurrencyConversion.Query().Where(currencyconversion.IsActive(true)).Order(
+	data, err := client.CurrencyConversion.Query().Order(
 		currencyconversion.ByModifiedAt(
 			sql.OrderDesc(),
 		),
@@ -69,8 +70,18 @@ func listAllData(c *fiber.Ctx) error {
 		})
 	}
 
+	encryptedTableName, err := global.EncryptTableName(TableName)
+	if err != nil {
+		log.Error().Err(err).Msg("error encrypting table name")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
 	return c.Status(200).JSON(common.NewStandardResponse{
 		Success: true,
+		Hash:    encryptedTableName,
 		Results: common.ResultModel{
 			Data:  data,
 			Count: count,

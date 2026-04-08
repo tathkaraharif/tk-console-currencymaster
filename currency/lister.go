@@ -8,6 +8,7 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/country"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currencyconversion"
+	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/gofiber/fiber/v2"
@@ -64,9 +65,16 @@ func listAllData(c *fiber.Ctx) error {
 		Count int
 	}
 
-	err = client.Currency.Query().Where(func(s *sql.Selector) {
+	ctq := client.Currency.Query().Where(func(s *sql.Selector) {
 		s.Where(sql.Or(filters...))
-	}, currency.IsActive(true)).Aggregate(sdk.Count()).Scan(c.Context(), &v)
+	})
+
+	active, err := strconv.ParseBool(c.Query("active", "#"))
+	if err == nil {
+		ctq.Where(currency.IsActive(active))
+	}
+
+	err = ctq.Aggregate(sdk.Count()).Scan(c.Context(), &v)
 	if err != nil {
 		log.Error().Err(err).Msg("error while finding count")
 		return c.Status(500).JSON(common.NewStandardResponse{
@@ -77,9 +85,7 @@ func listAllData(c *fiber.Ctx) error {
 
 	count := v[0].Count
 
-	data, err := client.Currency.Query().Where(func(s *sql.Selector) {
-		s.Where(sql.Or(filters...))
-	}, currency.IsActive(true)).Where(currency.IsActive(true)).Order(
+	data, err := ctq.Order(
 		currency.ByModifiedAt(
 			sql.OrderDesc(),
 		),
@@ -89,14 +95,22 @@ func listAllData(c *fiber.Ctx) error {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			}).Where(currencyconversion.IsActive(true))
+			}).Order(
+				currencyconversion.ByModifiedAt(
+					sql.OrderDesc(),
+				),
+			)
 		}).
 		WithToConversions(func(ccq *sdk.CurrencyConversionQuery) {
 			ccq.WithFromCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
 			}).WithToCurrency(func(cq *sdk.CurrencyQuery) {
 				cq.Select(currency.FieldID, currency.FieldEnName)
-			}).Where(currencyconversion.IsActive(true))
+			}).Order(
+				currencyconversion.ByModifiedAt(
+					sql.OrderDesc(),
+				),
+			)
 		}).
 		WithCountry(func(cq *sdk.CountryQuery) { cq.Select(country.FieldID, country.FieldEnName) }).
 		Limit(limit).Offset(offset).All(c.Context())
@@ -108,8 +122,18 @@ func listAllData(c *fiber.Ctx) error {
 		})
 	}
 
+	encryptedTableName, err := global.EncryptTableName(TableName)
+	if err != nil {
+		log.Error().Err(err).Msg("error encrypting table name")
+		return c.Status(200).JSON(common.NewStandardResponse{
+			Success: false,
+			Error:   tkerrors.TkBadRequestError(tkerrors.ErrorInput + err.Error()),
+		})
+	}
+
 	return c.Status(200).JSON(common.NewStandardResponse{
 		Success: true,
+		Hash:    encryptedTableName,
 		Results: common.ResultModel{
 			Data:  data,
 			Count: count,

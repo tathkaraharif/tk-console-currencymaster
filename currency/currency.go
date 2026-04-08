@@ -13,12 +13,15 @@ import (
 	"gitlab.com/tathkarah/tk-backend-sdk/common/tkerrors"
 	"gitlab.com/tathkarah/tk-backend-sdk/common/validator"
 	"gitlab.com/tathkarah/tk-backend-sdk/notify"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/client"
+	"gitlab.com/tathkarah/tk-backend-sdk/sdk/country"
 	"gitlab.com/tathkarah/tk-backend-sdk/sdk/currency"
 	global "gitlab.com/tathkarah/tk-backend-sdk/workflow/wf-functions"
 )
 
 const CurrencyIdentifier string = "currency"
+const TableName string = "currency"
 
 type CurrencyModel struct {
 	Code      string `json:"code,omitempty" validate:"required"`      // Required field
@@ -223,8 +226,6 @@ func Update(c *fiber.Ctx) error {
 		SetNillableSymbol(&details.Symbol).
 		SetNillablePrecision(&details.Precision).
 		SetCountryID(int32(details.CountryID)).
-		SetNillableDoctype(&details.DocType).
-		SetNillableDocstatus(&details.Docstatus).
 		SetIsActive(details.IsActive).
 		Exec(ctx); err != nil {
 		log.Error().Err(err).Msg("error while updating data to db")
@@ -253,8 +254,6 @@ func Read(c *fiber.Ctx) error {
 
 	log.Debug().Any("ctxUser", ud).Msg("user details from ctx")
 
-	identifier := CurrencyIdentifier
-
 	sid := c.Query("id", "")
 	log.Debug().Str("id", sid).Msg("id provided in request")
 
@@ -269,7 +268,9 @@ func Read(c *fiber.Ctx) error {
 
 	client := client.GetClient()
 
-	data, err := client.Currency.Query().
+	data, err := client.Currency.Query().WithCountry(func(cq *sdk.CountryQuery) {
+		cq.Select(country.FieldID, country.FieldCountryCode, country.FieldEnName)
+	}).
 		Where(currency.ID(int32(id))).Only(c.Context())
 
 	if err != nil {
@@ -280,7 +281,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 
-	encryptedTableName, err := global.EncryptTableName("currency")
+	encryptedTableName, err := global.EncryptTableName(TableName)
 	if err != nil {
 		log.Error().Err(err).Msg("error encrypting table name")
 		return c.Status(200).JSON(common.NewStandardResponse{
@@ -289,7 +290,7 @@ func Read(c *fiber.Ctx) error {
 		})
 	}
 	//find Auditlogs from db
-	auditlogs, err := audit.GetLogs(identifier, int(data.ID))
+	auditlogs, err := audit.GetLogs(TableName, int(data.ID))
 	if err != nil {
 		log.Error().Err(err).Msg("error fetching audit logs")
 		return c.Status(200).JSON(common.NewStandardResponse{
